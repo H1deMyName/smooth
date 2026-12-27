@@ -52,6 +52,7 @@ pub mod g {
     pub const NIGHT: char = '\u{F08C}';
     pub const TIMER: char = '\u{E916}';
     pub const CLOCK: char = '\u{E823}';
+    pub const FLAG: char = '\u{E7C1}';
     pub const CPU: char = '\u{E950}';
     pub const MEMORY: char = '\u{EEA0}';
     pub const DISK: char = '\u{EDA2}';

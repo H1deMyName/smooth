@@ -38,6 +38,11 @@ fn agenda_height(st: &State) -> f32 {
     }
 }
 
+fn stopwatch_height(st: &State) -> f32 {
+    let laps = st.stopwatch.as_ref().map_or(0, |sw| sw.laps.len().min(3));
+    52.0 + if laps > 0 { 6.0 + laps as f32 * 24.0 } else { 0.0 }
+}
+
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     let h = &st.cfg.home;
     let mut y = PAD + 50.0 + 12.0;
@@ -46,6 +51,7 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     }
     if h.timer {
         y += 52.0 + 10.0;
+        y += stopwatch_height(st) + 10.0;
     }
     if tab(st).is_some() {
         y += 36.0 + 10.0 + LIST + 10.0;
@@ -84,6 +90,8 @@ pub fn draw(ui: &mut Ui) {
     }
     if h.timer {
         timer(ui, a.cut_top(52.0));
+        a.cut_top(10.0);
+        stopwatch(ui, a.cut_top(stopwatch_height(st)));
         a.cut_top(10.0);
     }
     if let Some(on) = tab(st) {
@@ -252,6 +260,58 @@ fn timer(ui: &mut Ui, r: Rect) {
     ui.p.icon(g::TIMER, a.cut_left(20.0), 15.0, c.dim);
     a.cut_left(6.0);
     ui.edit(a, Field::Timer, tr("Timer: 1h 30…"), 13.0);
+}
+
+fn stopwatch(ui: &mut Ui, r: Rect) {
+    let (st, c) = (ui.st, ui.c);
+    ui.card(r);
+    let mut inner = r.inset(10.0, 9.0);
+    let mut top = inner.cut_top(34.0);
+    let Some(sw) = &st.stopwatch else {
+        let ring = top.cut_left(34.0);
+        ui.p.ring(ring.cx(), ring.cy(), 13.0, 3.2, 0.0, c.accent, c.track);
+        ui.p.icon(g::CLOCK, ring, 11.0, c.dim);
+        top.cut_left(10.0);
+        ui.text(&countdown(0), top.cut_left(86.0), 20.0, 600, c.dim);
+        let play = top.cut_right(46.0);
+        ui.p.fill(play, 10.0, c.accent);
+        ui.p.icon(g::PLAY, play, 13.0, c.on_accent);
+        ui.spot(play, tr("Stopwatch"), 10.0, Act::StopwatchStart);
+        ui.text(tr("Stopwatch"), top, 12.5, 400, c.dim);
+        return;
+    };
+    let elapsed_ms = sw.elapsed().as_millis() as u64;
+    let ring = top.cut_left(34.0);
+    ui.p.ring(ring.cx(), ring.cy(), 13.0, 3.2, smooth_core::stopwatch::ring_progress(elapsed_ms), c.accent, c.track);
+    ui.p.icon(g::CLOCK, ring, 11.0, c.dim);
+    top.cut_left(10.0);
+    ui.text(&countdown((elapsed_ms / 1000) as i64), top.cut_left(86.0), 20.0, 600, c.text);
+    ui.icon_button(top.cut_right(34.0), g::CLOSE, tr("End"), Act::StopwatchStop);
+    top.cut_right(4.0);
+    let (gl, l) = if sw.running() { (g::PAUSE, tr("Pause")) } else { (g::PLAY, tr("Resume")) };
+    ui.icon_button(top.cut_right(34.0), gl, l, Act::StopwatchPause);
+    top.cut_right(4.0);
+    if sw.running() {
+        ui.icon_button(top.cut_right(34.0), g::FLAG, tr("Lap"), Act::StopwatchLap).tip = Some(tr("Lap").into());
+    } else {
+        ui.icon_button(top.cut_right(34.0), g::RESTART, tr("Reset"), Act::StopwatchReset).tip = Some(tr("Reset").into());
+    }
+    ui.text(if sw.running() { tr("Stopwatch") } else { tr("Paused") }, top, 12.5, 400, c.dim);
+
+    if !sw.laps.is_empty() {
+        inner.cut_top(6.0);
+        for (idx, lap) in sw.laps.iter().enumerate().rev().take(3) {
+            let mut row = inner.cut_top(24.0);
+            let total_s = smooth_core::stopwatch::format_tenths(lap.total_ms);
+            let split_s = format!("+{}", smooth_core::stopwatch::format_tenths(lap.split_ms));
+            ui.spot(row, &format!("{} {} · {total_s}", tr("Lap"), idx + 1), 8.0, Act::Copy(total_s.clone()));
+            row = row.inset(6.0, 0.0);
+            ui.text(&format!("{} {}", tr("Lap"), idx + 1), row.cut_left(90.0), 12.0, 400, c.dim);
+            ui.right(&total_s, row.cut_right(72.0), 12.5, 600, c.text);
+            row.cut_right(8.0);
+            ui.right(&split_s, row, 12.0, 400, c.faint);
+        }
+    }
 }
 
 fn rows(st: &State, t: Tab) -> usize {

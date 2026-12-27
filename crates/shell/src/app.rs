@@ -16,7 +16,7 @@ use smooth_core::edit::TextBox;
 use smooth_core::i18n::tr;
 use smooth_core::release::{Memory, News, Version};
 use smooth_core::stash::StashKind;
-use smooth_core::store::{self, KeptTimer};
+use smooth_core::store::{self, KeptStopwatch, KeptTimer};
 use smooth_core::tray_menu::{self, Foreground, MenuFocus};
 use smooth_core::usage::{self, Turn};
 use smooth_core::{rect, Rect};
@@ -509,13 +509,21 @@ impl App {
         } else if !stats {
             self.cancel(Tick::Stats);
         }
-        // The second hand: a running timer, or a song that is being looked at.
+        // The second hand: a running timer or stopwatch, or a song that is being looked at.
         let home = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home);
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
-        let running = self.st.timer.as_ref().filter(|t| t.paused.is_none()).map(|t| t.left());
-        if let Some(left) = running {
+        let timer_ms = self.st.timer.as_ref().filter(|t| t.paused.is_none()).map(|t| {
+            let left = t.left();
             let ms = left.subsec_millis() as u64 + 2;
-            self.after(Tick::Second, if ms > 990 || left.is_zero() { 1 } else { ms });
+            if ms > 990 || left.is_zero() {
+                1
+            } else {
+                ms
+            }
+        });
+        let sw_ms = self.st.stopwatch.as_ref().filter(|s| s.running()).map(|s| 1000 - s.elapsed().subsec_millis() as u64 + 2);
+        if let Some(ms) = [timer_ms, sw_ms].into_iter().flatten().min() {
+            self.after(Tick::Second, ms);
         } else if home && playing {
             self.after(Tick::Second, 1000);
         }
@@ -2021,6 +2029,13 @@ impl App {
                 self.st.timer = Some(Timer { total: t.total, ends: Instant::now() + left, paused: t.paused.then_some(left), focus: t.focus });
             }
         }
+        let kept_sw = file("stopwatch.json");
+        if kept_sw.exists() {
+            let s: KeptStopwatch = store::load(&kept_sw);
+            let _ = std::fs::remove_file(kept_sw);
+            let elapsed = Duration::from_millis(s.now(util::now()));
+            self.st.stopwatch = Some(Stopwatch { acc: elapsed, started: (!s.paused).then(Instant::now), laps: s.laps });
+        }
         let was = self.memory.clone();
         let own = Version::own();
         let news = self.memory.begin(own);
@@ -2083,11 +2098,15 @@ impl App {
             self.say_update(&tr("Smooth {} is here").replace("{}", &v.to_string()), tr("Click to see what is new"));
         }
     }
-    /// A timer goes on in the next copy.
+    /// A timer or stopwatch goes on in the next copy.
     fn keep_timer(&self) {
         if let Some(t) = &self.st.timer {
             let t = KeptTimer { total: t.total, left: t.left().as_millis() as i64, at: util::now(), paused: t.paused.is_some(), focus: t.focus };
             let _ = store::save(&file("timer.json"), &t);
+        }
+        if let Some(s) = &self.st.stopwatch {
+            let s = KeptStopwatch { elapsed_ms: s.elapsed().as_millis() as u64, at: util::now(), paused: !s.running(), laps: s.laps.clone() };
+            let _ = store::save(&file("stopwatch.json"), &s);
         }
     }
 

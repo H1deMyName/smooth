@@ -649,6 +649,27 @@ fn pill(f: &mut Flow, st: &State) {
             });
             f.gap(8.0);
         }
+        Pill::Stopwatch => {
+            let Some(sw) = &st.stopwatch else { return };
+            let ms = sw.elapsed().as_millis() as u64;
+            let secs = (ms / 1000) as i64;
+            f.gap(10.0);
+            f.add(28.0, |ui, r| {
+                ui.p.ring(r.cx(), r.cy(), 12.0, 3.0, smooth_core::stopwatch::ring_progress(ms), c.accent, c.track);
+                ui.p.icon(g::CLOCK, r, 11.0, c.dim);
+            });
+            f.gap(10.0);
+            f.sized(&countdown(secs), &countdown(secs.max(599)), 15.0, 600, c.text);
+            f.gap(8.0);
+            f.text(if sw.running() { tr("Stopwatch") } else { tr("Paused") }, 12.5, 400, c.dim);
+            f.gap(10.0);
+            f.add(30.0, |ui, r| {
+                let r = r.center(30.0, 30.0);
+                let (gl, l) = if sw.running() { (g::PAUSE, tr("Pause")) } else { (g::PLAY, tr("Resume")) };
+                ui.icon_button(r, gl, l, Act::StopwatchPause);
+            });
+            f.gap(8.0);
+        }
         Pill::Toast => {
             let Some(Toast { note: n, .. }) = &st.toast else { return };
             f.gap(16.0);

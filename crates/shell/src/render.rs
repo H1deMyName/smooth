@@ -89,6 +89,13 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     Some(vec![match name {
         "bar" => return Some(vec![]),
         "home" => What::Home,
+        "home-stopwatch" => {
+            let mut laps = vec![];
+            smooth_core::stopwatch::record_lap(&mut laps, 12_400);
+            smooth_core::stopwatch::record_lap(&mut laps, 27_900);
+            st.stopwatch = Some(Stopwatch { acc: Duration::from_millis(84_200), started: Some(Instant::now()), laps });
+            What::Home
+        }
         "month" => {
             st.month = true;
             st.tab = Tab::Todo;
@@ -227,6 +234,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                     "code" => {}
                     "volume" => st.volume_until = Some(soon),
                     "timer" => st.timer = Some(Timer { total: 1500, ends: Instant::now() + Duration::from_secs(1112), paused: None, focus: true }),
+                    "stopwatch" => st.stopwatch = Some(Stopwatch { acc: Duration::from_secs(84), started: Some(Instant::now()), laps: vec![] }),
                     _ => {}
                 }
                 st.cfg.alerts.agents = Agents::All;

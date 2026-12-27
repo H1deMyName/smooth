@@ -166,6 +166,45 @@ impl App {
                 self.cancel(Tick::Second);
                 self.dirty |= topic::TIMER;
             }
+            Act::StopwatchStart => {
+                match &mut self.st.stopwatch {
+                    Some(sw) if !sw.running() => sw.started = Some(Instant::now()),
+                    None => self.st.stopwatch = Some(Stopwatch { acc: Duration::ZERO, started: Some(Instant::now()), laps: vec![] }),
+                    Some(_) => {}
+                }
+                self.dirty |= topic::TIMER;
+            }
+            Act::StopwatchPause => {
+                if let Some(sw) = &mut self.st.stopwatch {
+                    match sw.started.take() {
+                        Some(s) => sw.acc += s.elapsed(),
+                        None => sw.started = Some(Instant::now()),
+                    }
+                }
+                self.cancel(Tick::Second);
+                self.dirty |= topic::TIMER;
+            }
+            Act::StopwatchLap => {
+                if let Some(sw) = &mut self.st.stopwatch {
+                    let ms = sw.elapsed().as_millis() as u64;
+                    smooth_core::stopwatch::record_lap(&mut sw.laps, ms);
+                }
+                self.dirty |= topic::TIMER;
+            }
+            Act::StopwatchReset => {
+                if let Some(sw) = &mut self.st.stopwatch {
+                    sw.acc = Duration::ZERO;
+                    sw.started = None;
+                    sw.laps.clear();
+                }
+                self.cancel(Tick::Second);
+                self.dirty |= topic::TIMER;
+            }
+            Act::StopwatchStop => {
+                self.st.stopwatch = None;
+                self.cancel(Tick::Second);
+                self.dirty |= topic::TIMER;
+            }
 
             Act::Tab(t) => {
                 self.set_field(None);

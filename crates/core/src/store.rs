@@ -77,6 +77,25 @@ impl KeptTimer {
     }
 }
 
+/// A stopwatch that outlives a restart of the program.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct KeptStopwatch {
+    /// Milliseconds elapsed when it was written down.
+    pub elapsed_ms: u64,
+    /// That moment, in seconds since 1970.
+    pub at: i64,
+    pub paused: bool,
+    pub laps: Vec<crate::stopwatch::Lap>,
+}
+impl KeptStopwatch {
+    /// Milliseconds elapsed now.
+    pub fn now(&self, utc: i64) -> u64 {
+        let gone = if self.paused { 0 } else { (utc - self.at).max(0) as u64 * 1000 };
+        self.elapsed_ms.saturating_add(gone)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Todo {
     pub text: String,

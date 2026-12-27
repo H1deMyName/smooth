@@ -178,6 +178,11 @@ pub enum Act {
     Focus,
     TimerPause,
     TimerStop,
+    StopwatchStart,
+    StopwatchPause,
+    StopwatchLap,
+    StopwatchReset,
+    StopwatchStop,
     Tab(Tab),
     /// Copy it and put it where the user was writing.
     Paste(u64),
@@ -266,6 +271,23 @@ impl Timer {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct Stopwatch {
+    /// Time already counted before the latest resume.
+    pub acc: Duration,
+    /// Moment when it was last started or resumed; `None` while paused.
+    pub started: Option<Instant>,
+    pub laps: Vec<smooth_core::stopwatch::Lap>,
+}
+impl Stopwatch {
+    pub fn elapsed(&self) -> Duration {
+        self.acc + self.started.map_or(Duration::ZERO, |s| s.elapsed())
+    }
+    pub fn running(&self) -> bool {
+        self.started.is_some()
+    }
+}
+
 /// Something the pill says for a few seconds.
 #[derive(Clone, Debug)]
 pub struct Toast {
@@ -339,6 +361,7 @@ pub enum Pill {
     Shot,
     Code,
     Timer,
+    Stopwatch,
     Media,
     /// When it starts, and its title.
     Next(i64, String),
@@ -413,6 +436,7 @@ pub struct State {
     pub wallpapers: Vec<String>,
     pub recent: Vec<(String, String)>,
     pub timer: Option<Timer>,
+    pub stopwatch: Option<Stopwatch>,
 
     // The interface itself.
     pub tab: Tab,
@@ -498,6 +522,7 @@ impl State {
             wallpapers: vec![],
             recent: vec![],
             timer: None,
+            stopwatch: None,
             tab: Tab::Stash,
             day: Date::of(now),
             month: false,
@@ -606,6 +631,8 @@ impl State {
             Pill::Code
         } else if self.timer.is_some() {
             Pill::Timer
+        } else if self.stopwatch.is_some() {
+            Pill::Stopwatch
         } else if self.track.as_ref().is_some_and(|t| t.playing) {
             Pill::Media
         } else if let Some((start, title)) = self.next_event() {
